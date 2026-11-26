@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Atomic Bomberman Online</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- AUTHENTIC 1997 MAIN MENU SCREEN (MAINMENU.PCX) -->
+  <div id="landing-screen" class="screen active">
+    <div class="classic-menu-stage">
+      <div class="classic-menu-canvas-wrap">
+        <img src="/assets/mainmenu_bg.png" alt="Atomic Bomberman Main Menu" class="mainmenu-bg-img" />
+
+        <!-- Top-left Callsign badge -->
+        <div class="menu-callsign-bar">
+          <label for="player-name-input">PLAYER:</label>
+          <input id="player-name-input" type="text" maxlength="16" placeholder="Bomber" autocomplete="off" />
+        </div>
+
+        <!-- Authentic Golden-Yellow Menu Column positioned right over MAINMENU.PCX -->
+        <nav class="classic-menu-items" aria-label="Main Menu">
+          <button id="btn-quick-ai" class="classic-menu-btn" type="button">Start Game</button>
+          <button id="btn-create-room" class="classic-menu-btn" type="button">Start Network Game</button>
+          <button id="btn-toggle-join" class="classic-menu-btn" type="button">Join Network Game</button>
+          <button id="btn-open-options-landing" class="classic-menu-btn" type="button">Options</button>
+          <button id="btn-toggle-rooms" class="classic-menu-btn" type="button">Public Games</button>
+        </nav>
+
+        <!-- Compact Join by Code Drawer -->
+        <div id="join-drawer" class="classic-subpanel hidden">
+          <div class="subpanel-head">
+            <span>JOIN NETWORK GAME</span>
+            <button id="btn-close-join" class="icon-btn" type="button">✕</button>
+          </div>
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="8" placeholder="ROOM CODE" autocomplete="off" />
+            <button id="btn-join-room" class="btn btn-gold" type="button">Connect</button>
+          </div>
+        </div>
+
+        <!-- Compact Public Games Browser Drawer -->
+        <div id="rooms-drawer" class="classic-subpanel rooms-drawer hidden">
+          <div class="subpanel-head">
+            <span>ACTIVE CLOUDFLARE ROOMS</span>
+            <div style="display:flex;gap:6px">
+              <button id="btn-refresh-rooms" class="btn btn-steel btn-xs" type="button">Refresh</button>
+              <button id="btn-close-rooms" class="icon-btn" type="button">✕</button>
+            </div>
+          </div>
+          <div id="public-rooms-list" class="rooms-list">
+            <div class="empty-state">Scanning rooms...</div>
+          </div>
+        </div>
+
+        <div id="landing-error" class="error-banner landing-err-float hidden"></div>
+
+        <div class="classic-menu-footer">
+          CLOUDFLARE WORKERS + DURABLE OBJECTS · NATIVE 1080P · ORIGINAL 1997 ASSETS
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME / ROOM SCREEN (Pure Fullscreen 1080p 4:3 Field + Collapsible Multiplayer Drawer [Tab]) -->
+  <div id="game-screen" class="screen">
+    <div id="game-layout" class="game-layout drawer-open">
+      <!-- PURE FULLSCREEN 1440x1080 ARENA STAGE -->
+      <main class="stage-column">
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="1440" height="1080"></canvas>
+
+          <!-- Overlay for Lobby / Countdown / Results (RESULTS.PCX) -->
+          <div id="stage-overlay" class="stage-overlay hidden">
+            <div id="overlay-card" class="overlay-card"></div>
+          </div>
+        </div>
+
+        <!-- Tiny floating arcade toggle pill (visible when drawer is collapsed in-game) -->
+        <button id="btn-toggle-drawer" class="floating-drawer-btn" type="button" title="Toggle Lobby / Chat / Invite Panel [Tab]">
+          <span id="floating-room-code">----</span> · ☰ [TAB]
+        </button>
+
+        <!-- Mobile / Touch controls -->
+        <div id="touch-controls" class="touch-controls">
+          <div class="dpad">
+            <button class="dpad-btn up" data-dir="up">▲</button>
+            <button class="dpad-btn left" data-dir="left">◀</button>
+            <button class="dpad-btn down" data-dir="down">▼</button>
+            <button class="dpad-btn right" data-dir="right">▶</button>
+          </div>
+          <div class="touch-actions">
+            <button id="touch-bomb" class="touch-act bomb">BOMB</button>
+            <button id="touch-action" class="touch-act special">ACT</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT: CLASSIC 1997 ATOMIC BOMBERMAN STEEL ARCADE SIDEBAR -->
+      <aside class="sidebar">
+        <div class="sidebar-crest">
+          <img src="/assets/title.png" alt="Atomic Bomberman" class="sidebar-crest-img" />
+          <div class="sidebar-crest-overlay">
+            <span class="room-label">ROOM</span>
+            <strong id="hud-room-code" class="room-code">----</strong>
+            <button id="btn-copy-link" class="btn btn-gold btn-xs" title="Copy direct join link">INVITE</button>
+          </div>
+        </div>
+        <div class="sidebar-top">
+          <span id="hud-ping" class="ping-pill">-- ms</span>
+          <div class="status-pills">
+            <button id="btn-open-options" class="btn btn-steel btn-xs" title="Options (Volume & Controls) [Esc]">⚙ OPTIONS</button>
+            <button id="btn-sound-toggle" class="icon-btn" title="Mute / Unmute All">🔊</button>
+            <button id="btn-fullscreen" class="icon-btn" title="Fullscreen">⛶</button>
+            <button id="btn-collapse-drawer" class="icon-btn" title="Hide Panel [Tab]">▶</button>
+            <button id="btn-leave-room" class="btn btn-danger btn-xs">EXIT</button>
+          </div>
+        </div>
+
+        <!-- Player Roster -->
+        <section class="side-section">
+          <div class="section-head">
+            <h3>PLAYERS (<span id="hud-player-count">0</span>/10)</h3>
+            <span id="hud-phase-pill" class="phase-pill">LOBBY</span>
+          </div>
+          <div id="player-roster" class="roster-list"></div>
+        </section>
+
+        <!-- Lobby & Midgame Server Settings (always accessible via Tab!) -->
+        <section id="lobby-controls" class="side-section">
+          <div class="section-head">
+            <h3>YOUR CALLSIGN</h3>
+            <button id="btn-ready" class="btn btn-steel btn-xs">Ready</button>
+          </div>
+          <form id="rename-form" class="rename-row">
+            <input id="in-game-name-input" type="text" maxlength="16" placeholder="Change name..." autocomplete="off" />
+            <button type="submit" class="btn btn-gold btn-xs">Rename</button>
+          </form>
+
+          <div class="section-head" style="margin-top: 8px;">
+            <h3>SUIT COLOR (0–9.RMP)</h3>
+          </div>
+          <div id="color-picker" class="color-picker"></div>
+
+          <div id="host-controls" class="host-controls hidden">
+            <div class="section-head" style="margin-top: 10px; gap: 4px; flex-wrap: wrap;">
+              <h3>SERVER SETTINGS</h3>
+              <div style="display:flex; gap:4px;">
+                <button id="btn-random-theme" class="btn btn-steel btn-xs" type="button" title="Randomize cosmetic FIELD arena only (keeps tile layout!)">🎨 Random Look</button>
+                <button id="btn-random-map" class="btn btn-gold btn-xs" type="button" title="Pick random .SCH scheme and FIELD arena">🎲 Random Map</button>
+              </div>
+            </div>
+            <div class="config-grid">
+              <label>
+                <span>Scheme (.SCH)</span>
+                <select id="cfg-scheme"></select>
+              </label>
+              <label>
+                <span>Arena (FIELD)</span>
+                <select id="cfg-theme"></select>
+              </label>
+              <label>
+                <span>Wins to Win</span>
+                <select id="cfg-wins">
+                  <option value="1">1 Win</option>
+                  <option value="2">2 Wins</option>
+                  <option value="3" selected>3 Wins</option>
+                  <option value="5">5 Wins</option>
+                </select>
+              </label>
+              <label class="checkbox-row">
+                <input id="cfg-public" type="checkbox" checked />
+                <span>Public Room</span>
+              </label>
+              <label class="checkbox-row" style="grid-column: 1 / -1; padding-top: 2px;">
+                <input id="cfg-random-theme-round" type="checkbox" />
+                <span>🎨 Random Cosmetic Map Every Round</span>
+              </label>
+              <label class="checkbox-row" style="grid-column: 1 / -1; padding-top: 0;">
+                <input id="cfg-random-round" type="checkbox" />
+                <span>🎲 Random Full Map Every Round</span>
+              </label>
+            </div>
+            <div class="bot-row">
+              <button id="btn-add-bot" class="btn btn-steel btn-sm">+ Add AI Bot</button>
+              <button id="btn-remove-bot" class="btn btn-ghost btn-sm">- Remove Bot</button>
+            </div>
+            <button id="btn-open-powerup-odds" class="btn btn-steel btn-full btn-sm" type="button">⚡ Power-Up Odds &amp; Disable</button>
+            <button id="btn-start-match" class="btn btn-gold btn-full">START GAME</button>
+            <button id="btn-restart-round" class="btn btn-gold btn-full hidden">APPLY & RESTART ROUND</button>
+          </div>
+        </section>
+
+        <!-- Feed & Chat -->
+        <section class="side-section chat-section">
+          <div class="section-head">
+            <h3>BATTLE LOG & CHAT</h3>
+          </div>
+          <div id="chat-log" class="chat-log"></div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" type="text" maxlength="140" placeholder="Chat..." autocomplete="off" />
+            <button type="submit" class="btn btn-steel btn-xs">Send</button>
+          </form>
+        </section>
+
+        <!-- Controls Legend -->
+        <footer id="controls-bar" class="controls-bar">
+          <div><kbd>Arrows</kbd> / <kbd>WASD</kbd> Move</div>
+          <div><kbd>Z</kbd> Bomb</div>
+          <div><kbd>X</kbd> Special</div>
+          <div><kbd>ESC</kbd> Options</div>
+        </footer>
+      </aside>
+    </div>
+  </div>
+
+  <!-- CLASSIC ATOMIC BOMBERMAN OPTIONS MODAL -->
+  <div id="options-modal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2>⚙ ATOMIC BOMBERMAN OPTIONS</h2>
+        <button id="btn-close-options" class="icon-btn" title="Close (Esc)">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <section class="opt-section">
+          <h3>AUDIO & MUSIC (ORIGINAL 1997 SOUNDTRACK)</h3>
+
+          <div class="opt-slider-row">
+            <div class="opt-slider-label">
+              <span>Music Volume</span>
+              <strong id="opt-music-val">45%</strong>
+            </div>
+            <div class="opt-slider-ctrl">
+              <input id="opt-music-vol" type="range" min="0" max="100" value="45" />
+              <label class="opt-mute-check"><input id="opt-music-mute" type="checkbox" /> Mute</label>
+            </div>
+          </div>
+
+          <div class="opt-slider-row">
+            <div class="opt-slider-label">
+              <span>Sound Effects & Voices</span>
+              <strong id="opt-sfx-val">85%</strong>
+            </div>
+            <div class="opt-slider-ctrl">
+              <input id="opt-sfx-vol" type="range" min="0" max="100" value="85" />
+              <label class="opt-mute-check"><input id="opt-sfx-mute" type="checkbox" /> Mute</label>
+              <button id="btn-test-sfx" class="btn btn-steel btn-xs" type="button">Test</button>
+            </div>
+          </div>
+
+          <div class="opt-select-row">
+            <label for="opt-music-track">Music Track</label>
+            <select id="opt-music-track"></select>
+          </div>
+        </section>
+
+        <section class="opt-section">
+          <div class="section-head">
+            <h3>CONTROLS (CLICK TO REBIND)</h3>
+            <button id="btn-reset-controls" class="btn btn-ghost btn-xs" type="button">Reset Defaults</button>
+          </div>
+          <div id="keybinds-list" class="keybinds-list"></div>
+          <p class="opt-hint">Default controls: Arrows/WASD Move, Z Bomb / Shoot (Hold for UZI, 2×Z Line Bomb), X Hold/Throw / Punch / Spin Revolver, C Detonate / Reload, V Russian Roulette, B Slap, H Cowboy Duel Countdown.</p>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-reset-all-options" class="btn btn-ghost btn-sm" type="button">Reset All</button>
+        <button id="btn-done-options" class="btn btn-gold btn-sm" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOST POWER-UP PROBABILITIES & DISABLE MODAL -->
+  <div id="powerup-odds-modal" class="modal-backdrop hidden">
+    <div class="modal-dialog powerup-odds-dialog">
+      <div class="modal-header">
+        <h2>⚡ POWER-UP PROBABILITIES &amp; TOGGLES</h2>
+        <button id="btn-close-pu-odds" class="icon-btn" title="Close (Esc)">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="opt-hint" style="margin-bottom:4px;">Adjust relative spawn weight (0 = disabled) for each power-up. Changes apply immediately to brick drops this round and future rounds!</p>
+        <div id="powerup-odds-list" class="powerup-odds-list"></div>
+      </div>
+      <div class="modal-footer">
+        <div style="display:flex; gap:6px;">
+          <button id="btn-pu-reset" class="btn btn-ghost btn-xs" type="button">Reset Defaults</button>
+          <button id="btn-pu-equal" class="btn btn-steel btn-xs" type="button">All Equal</button>
+          <button id="btn-pu-disable-all" class="btn btn-danger btn-xs" type="button">Disable All</button>
+        </div>
+        <button id="btn-done-pu-odds" class="btn btn-gold btn-sm" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN SECRET CHEAT MENU (Only opens when pressing T + P together!) -->
+  <div id="cheat-modal" class="modal-backdrop hidden">
+    <div class="modal-dialog cheat-dialog">
+      <div class="modal-header cheat-header">
+        <h2>☢ SECRET CHEAT CONSOLE [T + P]</h2>
+        <button id="btn-close-cheats" class="icon-btn" title="Close (Esc / T+P)">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <section class="opt-section">
+          <h3>BASIC CHEATS (SELF)</h3>
+          <div class="cheat-grid">
+            <button id="cheat-god" class="btn btn-steel btn-sm" type="button">🛡️ God Mode: OFF</button>
+            <button id="cheat-max" class="btn btn-gold btn-sm" type="button">⚡ Max All Power-Ups</button>
+            <button id="cheat-turbo" class="btn btn-steel btn-sm" type="button">🚀 Turbo Speed: OFF</button>
+            <button id="cheat-trigger" class="btn btn-steel btn-sm" type="button">📡 Remote Trigger: OFF</button>
+            <button id="cheat-cure" class="btn btn-steel btn-sm" type="button">💊 Cure Disease</button>
+            <button id="cheat-revive" class="btn btn-steel btn-sm" type="button">❤️ Revive Self</button>
+          </div>
+        </section>
+
+        <section class="opt-section">
+          <h3>GIVE INDIVIDUAL ITEMS (CLICK ANY TO ADD / TOGGLE)</h3>
+          <div id="cheat-items-grid" class="cheat-items-grid"></div>
+        </section>
+
+        <section class="opt-section">
+          <h3>EXTREME CHAOS CHEATS</h3>
+          <div class="cheat-grid">
+            <button id="cheat-nuke" class="btn btn-danger btn-sm" type="button">☢️ NUKE ARENA</button>
+            <button id="cheat-carpet" class="btn btn-danger btn-sm" type="button">💣 CARPET BOMB</button>
+            <button id="cheat-sudden" class="btn btn-danger btn-sm" type="button">⚡ INSTANT SUDDEN DEATH</button>
+            <button id="cheat-rain" class="btn btn-gold btn-sm" type="button">🎁 POWER-UP RAIN</button>
+            <button id="cheat-curse-all" class="btn btn-steel btn-sm" type="button">☠️ CURSE EVERYONE</button>
+            <button id="cheat-scramble" class="btn btn-steel btn-sm" type="button">🔄 SCRAMBLE PLAYERS</button>
+          </div>
+        </section>
+
+        <section class="opt-section">
+          <h3>TARGETED TROLLING (PICK A VICTIM)</h3>
+          <div id="cheat-targets-list" class="cheat-targets-list"></div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <span style="font-size:11px;color:#94a3b8">Press T + P again or Esc to hide</span>
+        <button id="btn-done-cheats" class="btn btn-gold btn-sm" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/game.js"></script>
+</body>
+</html>
